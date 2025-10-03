@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  wordpress:
+    build: .
+    container_name: bosconsulting-wp
+    ports:
+      - "8080:80"
+    environment:
+      - WORDPRESS_DB_HOST=external-db:3306
+      - WORDPRESS_DB_NAME=bosconsulting
+      - WORDPRESS_DB_USER=bos
+      - WORDPRESS_DB_PASSWORD=P@ssB0s2
+    volumes:
+      - .:/var/www/html
+      - wordpress_uploads:/var/www/html/wp-content/uploads
+      - wordpress_plugins:/var/www/html/wp-content/plugins
+      - wordpress_themes:/var/www/html/wp-content/themes
+    restart: unless-stopped
+    depends_on:
+      - redis
+    networks:
+      - wordpress-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: bosconsulting-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - wordpress_uploads:/var/www/html/wp-content/uploads:ro
+    depends_on:
+      - wordpress
+    restart: unless-stopped
+    networks:
+      - wordpress-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: bosconsulting-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - wordpress-network
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: bosconsulting-phpmyadmin
+    environment:
+      - PMA_HOST=external-db
+      - PMA_PORT=3306
+      - PMA_USER=bos
+      - PMA_PASSWORD=P@ssB0s2
+    ports:
+      - "8081:80"
+    depends_on:
+      - wordpress
+    restart: unless-stopped
+    networks:
+      - wordpress-network
+
+volumes:
+  wordpress_uploads:
+  wordpress_plugins:
+  wordpress_themes:
+  redis_data:
+
+networks:
+  wordpress-network:
+    driver: bridge
